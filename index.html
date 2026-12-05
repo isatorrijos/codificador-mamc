@@ -738,20 +738,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => { });
   function login() {
     const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    gate({ msg: 'Abriendo la ventana de Google…' });
     auth.signInWithPopup(p).catch(e => {
-      if (e && /popup-blocked|operation-not-supported/.test(e.code || '')) return auth.signInWithRedirect(p);
-      if (e && /popup-closed|cancelled-popup/.test(e.code || '')) return;
+      if (e && /popup-closed|cancelled-popup/.test(e.code || '')) return gate({ login: true, msg: 'Se cerró la ventana de Google antes de terminar. Vuelve a intentarlo.' });
+      if (e && /popup-blocked/.test(e.code || '')) return gate({ login: true, err: true, msg: 'El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes para esta página (en iPhone: Ajustes → Safari → desactiva «Bloquear ventanas») y vuelve a pulsar.' });
+      if (e && /web-storage-unsupported|operation-not-supported/.test(e.code || '')) return gate({ login: true, err: true, msg: 'Este navegador no permite iniciar sesión (' + e.code + '). Abre la dirección directamente en Safari o Chrome, no dentro de otra app.' });
       gate({ login: true, err: true, msg: 'No se pudo entrar: ' + ((e && e.code) || e) + (e && e.code === 'auth/unauthorized-domain' ? '. Añade esta dirección en Firebase → Authentication → Settings → Authorized domains.' : '') });
     });
   }
-  auth.getRedirectResult().catch(() => { });
+  auth.getRedirectResult().catch(e => { if (e && e.code) gate({ login: true, err: true, msg: 'No se pudo completar la entrada (' + e.code + ').' }); });
   let resolveReady; const ready = new Promise(r => resolveReady = r); let state = null;
   auth.onAuthStateChanged(async u => {
     if (!u) { if (state) location.reload(); else document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => gate({ login: true })) : gate({ login: true }); return; }
-    let ip = false, member = false;
+    gate({ msg: 'Comprobando el acceso de ' + (u.email || '') + '…' });
+    let ip = false, member = false, why = '';
     try { await fs.collection('codings').limit(1).get(); ip = member = true; } catch (e) { }
-    if (!member) { try { await fs.doc('config/main').get(); member = true; } catch (e) { } }
-    if (!member) { gate({ err: true, out: true, msg: 'La cuenta ' + (u.email || '') + ' todavía no tiene acceso. Pide a la investigadora principal que la añada a la lista del equipo y vuelve a entrar.' }); return; }
+    if (!member) { try { await fs.doc('config/main').get(); member = true; } catch (e) { why = (e && e.code) || String(e); } }
+    if (!member) { gate({ err: true, out: true, msg: 'La cuenta ' + (u.email || '') + ' todavía no tiene acceso. Pide a la investigadora principal que la añada a la lista del equipo y vuelve a entrar.' + (why && why !== 'permission-denied' ? ' (Detalle: ' + why + ')' : '') }); return; }
     state = { user: u, ip }; W.email = u.email || ''; hideGate(); resolveReady(state);
   });
   const pack = d => ({ _j: JSON.stringify(d), _t: firebase.firestore.FieldValue.serverTimestamp() });
