@@ -720,7 +720,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     gateEl.hidden = false; gateEl.textContent = '';
     const box = document.createElement('div'); box.className = 'g';
     const add = (tag, txt, cls) => { const e = document.createElement(tag); e.textContent = txt; if (cls) e.className = cls; box.append(e); return e; };
-    add('p', 'MAMC · Matriz de Análisis Multimodal Crítico', 'eyebrow');
+    add('p', 'MAMC · Matriz de Análisis Multimodal Crítico · web r4', 'eyebrow');
     add('h1', 'Codificador MAMC');
     if (o.msg) add('p', o.msg, o.err ? 'err' : '');
     if (o.login) { const b = add('button', 'Entrar con Google', 'btn primary big'); b.onclick = login; add('p', 'Usa la cuenta de Google (Gmail) que hayas dado a la investigadora principal. Tu trabajo se guarda en el espacio del proyecto y solo lo ves tú y la IP.', 'small'); }
