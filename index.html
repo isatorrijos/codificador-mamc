@@ -735,6 +735,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   firebase.initializeApp(W.config);
   const auth = firebase.auth(), fs = firebase.firestore();
+  try { fs.settings({ experimentalForceLongPolling: true, merge: true }); } catch (e) { }
+  const tmo = (pr, ms) => Promise.race([pr, new Promise((_, rj) => setTimeout(() => { const e = new Error('timeout'); e.code = 'timeout'; rj(e); }, ms))]);
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => { });
   function login() {
     const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
@@ -752,8 +754,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!u) { if (state) location.reload(); else document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => gate({ login: true })) : gate({ login: true }); return; }
     gate({ msg: 'Comprobando el acceso de ' + (u.email || '') + '…' });
     let ip = false, member = false, why = '';
-    try { await fs.collection('codings').limit(1).get(); ip = member = true; } catch (e) { }
-    if (!member) { try { await fs.doc('config/main').get(); member = true; } catch (e) { why = (e && e.code) || String(e); } }
+    try { await tmo(fs.collection('codings').limit(1).get({ source: 'server' }), 20000); ip = member = true; } catch (e) { why = (e && e.code) || String(e); }
+    if (!member && why !== 'timeout') { try { await tmo(fs.doc('config/main').get({ source: 'server' }), 20000); member = true; } catch (e) { why = (e && e.code) || String(e); } }
+    if (!member && /timeout|unavailable|failed-precondition|not-found/.test(why)) { gate({ err: true, out: true, msg: 'No se puede conectar con la base de datos del proyecto (' + why + '). Comprueba que en Firebase existe la base de datos Firestore «(default)» y que la conexión funciona, y recarga la página.' }); return; }
     if (!member) { gate({ err: true, out: true, msg: 'La cuenta ' + (u.email || '') + ' todavía no tiene acceso. Pide a la investigadora principal que la añada a la lista del equipo y vuelve a entrar.' + (why && why !== 'permission-denied' ? ' (Detalle: ' + why + ')' : '') }); return; }
     state = { user: u, ip }; W.email = u.email || ''; hideGate(); resolveReady(state);
   });
