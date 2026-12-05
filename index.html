@@ -720,7 +720,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     gateEl.hidden = false; gateEl.textContent = '';
     const box = document.createElement('div'); box.className = 'g';
     const add = (tag, txt, cls) => { const e = document.createElement(tag); e.textContent = txt; if (cls) e.className = cls; box.append(e); return e; };
-    add('p', 'MAMC · Matriz de Análisis Multimodal Crítico · web r4', 'eyebrow');
+    add('p', 'MAMC · Matriz de Análisis Multimodal Crítico · web r5', 'eyebrow');
     add('h1', 'Codificador MAMC');
     if (o.msg) add('p', o.msg, o.err ? 'err' : '');
     if (o.login) { const b = add('button', 'Entrar con Google', 'btn primary big'); b.onclick = login; add('p', 'Usa la cuenta de Google (Gmail) que hayas dado a la investigadora principal. Tu trabajo se guarda en el espacio del proyecto y solo lo ves tú y la IP.', 'small'); }
@@ -753,11 +753,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   auth.onAuthStateChanged(async u => {
     if (!u) { if (state) location.reload(); else document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => gate({ login: true })) : gate({ login: true }); return; }
     gate({ msg: 'Comprobando el acceso de ' + (u.email || '') + '…' });
+    const t0 = Date.now(); let step = 1; const tick = setInterval(() => { const p = gateEl && gateEl.querySelector('p:not(.eyebrow)'); if (p) p.textContent = 'Comprobando el acceso de ' + (u.email || '') + '… (paso ' + step + ', ' + Math.round((Date.now() - t0) / 1000) + ' s)'; }, 1000);
     let ip = false, member = false, why = '';
+    try {
     try { await tmo(fs.collection('codings').limit(1).get({ source: 'server' }), 20000); ip = member = true; } catch (e) { why = (e && e.code) || String(e); }
-    if (!member && why !== 'timeout') { try { await tmo(fs.doc('config/main').get({ source: 'server' }), 20000); member = true; } catch (e) { why = (e && e.code) || String(e); } }
+    step = 2; if (!member && why !== 'timeout') { try { await tmo(fs.doc('config/main').get({ source: 'server' }), 20000); member = true; } catch (e) { why = (e && e.code) || String(e); } }
     if (!member && /timeout|unavailable|failed-precondition|not-found/.test(why)) { gate({ err: true, out: true, msg: 'No se puede conectar con la base de datos del proyecto (' + why + '). Comprueba que en Firebase existe la base de datos Firestore «(default)» y que la conexión funciona, y recarga la página.' }); return; }
     if (!member) { gate({ err: true, out: true, msg: 'La cuenta ' + (u.email || '') + ' todavía no tiene acceso. Pide a la investigadora principal que la añada a la lista del equipo y vuelve a entrar.' + (why && why !== 'permission-denied' ? ' (Detalle: ' + why + ')' : '') }); return; }
+    } finally { clearInterval(tick); }
     state = { user: u, ip }; W.email = u.email || ''; hideGate(); resolveReady(state);
   });
   const pack = d => ({ _j: JSON.stringify(d), _t: firebase.firestore.FieldValue.serverTimestamp() });
